@@ -11,6 +11,7 @@ import {
   demoSupplierRiskExposures,
   demoPurchaseOrders,
   demoSupplierCorrectiveActions,
+  getInventoryPickStatus,
   demoMetrics,
 } from "@/lib/demo-data";
 import type {
@@ -672,6 +673,9 @@ function CorrectiveActionQueue() {
             (item) => item.id === action.qualityCheckId
           );
           const supplier = findSupplier(action.supplierId);
+          const executionPickStatus = getInventoryPickStatus(
+            action.inventoryHoldStatus
+          );
 
           return (
             <div
@@ -693,7 +697,7 @@ function CorrectiveActionQueue() {
               <p className="mt-1 text-xs leading-relaxed text-slate-600">
                 <span className="font-semibold text-slate-700">Inventory gate:</span>{" "}
                 {inventoryHoldLabel(action.inventoryHoldStatus)} ·{" "}
-                {inventoryPickLabel(action.inventoryPickStatus)} ·{" "}
+                {inventoryPickLabel(executionPickStatus)} ·{" "}
                 {action.inventoryHoldLocation}
                 <span className="mt-1 block text-slate-500">
                   Scope: {action.affectedInventoryScope}

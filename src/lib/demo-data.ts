@@ -499,6 +499,17 @@ export function getExpirySafeFefoOrder(
   return { pickOrder: pickableLots, blockedLots };
 }
 
+/**
+ * Held or disposition-pending inventory must remain blocked at the execution
+ * point. Derive the pick gate from the authoritative hold state so a stale
+ * execution flag cannot make suspect material look usable.
+ */
+export function getInventoryPickStatus(
+  holdStatus: SupplierCorrectiveAction["inventoryHoldStatus"]
+): SupplierCorrectiveAction["inventoryPickStatus"] {
+  return holdStatus === "released" ? "cleared" : "blocked";
+}
+
 const pendingStatuses = new Set(["pending", "confirmed", "in_transit", "delayed"]);
 
 export const demoMetrics: SupplyChainMetrics = {

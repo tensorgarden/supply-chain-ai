@@ -13,6 +13,7 @@ import {
   getFefoPickOrder,
   getLotRotationConflicts,
   getExpirySafeFefoOrder,
+  getInventoryPickStatus,
   DEMO_AS_OF_DATE,
 } from "@/lib/demo-data";
 
@@ -241,6 +242,18 @@ describe("Supply Chain AI -- demo data integrity", () => {
       }
       for (const action of released) {
         expect(action.inventoryReleaseEvidence?.length ?? 0).toBeGreaterThan(80);
+      }
+    });
+
+    it("derives execution picking state from authoritative inventory hold status", () => {
+      expect(getInventoryPickStatus("hold_active")).toBe("blocked");
+      expect(getInventoryPickStatus("disposition_pending")).toBe("blocked");
+      expect(getInventoryPickStatus("released")).toBe("cleared");
+
+      for (const action of demoSupplierCorrectiveActions) {
+        expect(action.inventoryPickStatus).toBe(
+          getInventoryPickStatus(action.inventoryHoldStatus)
+        );
       }
     });
 
