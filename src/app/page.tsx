@@ -300,8 +300,13 @@ function InventoryRow({ item }: { item: InventoryItem }) {
                 className="inline-flex items-center rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-red-700"
                 title={blockedLot.reason}
               >
-                Expiry hold: {blockedLot.lotCode} · {blockedLot.daysToExpiration}d
-                shelf life left
+                {blockedLot.expirationCaptureStatus === "verified"
+                  ? `Expiry hold: ${blockedLot.lotCode} · ${
+                      blockedLot.daysToExpiration === null
+                        ? "expiry date unknown"
+                        : `${blockedLot.daysToExpiration}d shelf life left`
+                    }`
+                  : `Expiry data hold: ${blockedLot.lotCode} · ${blockedLot.expirationCaptureStatus.replaceAll("_", " ")}`}
               </span>
             ))}
           </div>

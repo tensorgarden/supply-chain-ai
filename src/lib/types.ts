@@ -51,12 +51,15 @@ export interface Supplier {
 
 export type LotSegregationStatus = "segregated" | "mixed_lot_alert" | "pending_review";
 
+export type LotExpirationCaptureStatus = "verified" | "pending_review" | "missing";
+
 export interface InventoryLot {
   id: string;
   inventoryItemId: string;
   lotCode: string;
   batchNumber: string;
   expirationDate: string;
+  expirationCaptureStatus: LotExpirationCaptureStatus;
   receivedDate: string;
   quantityOnHand: number;
   quantityReserved: number;
@@ -75,7 +78,8 @@ export interface LotRotationConflict {
 export interface ExpiryBlockedLot {
   lotId: string;
   lotCode: string;
-  daysToExpiration: number;
+  expirationCaptureStatus: LotExpirationCaptureStatus;
+  daysToExpiration: number | null;
   shelfLifeFloorDays: number;
   reason: string;
 }

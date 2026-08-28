@@ -851,6 +851,45 @@ describe("Supply Chain AI -- inventory lot management (FIFO & expiration)", () =
       );
     });
 
+    it("blocks lots without verified expiration capture at receiving", () => {
+      const gated = getExpirySafeFefoOrder(
+        demoInventoryLots,
+        "inv_005",
+        DEMO_AS_OF_DATE
+      );
+
+      expect(gated.pickOrder).toHaveLength(0);
+      expect(gated.blockedLots).toHaveLength(1);
+      expect(gated.blockedLots[0]?.lotCode).toBe("PCB-005-LOT-R");
+      expect(gated.blockedLots[0]?.expirationCaptureStatus).toBe(
+        "pending_review"
+      );
+      expect(gated.blockedLots[0]?.reason).toMatch(/receiving|verify/i);
+    });
+
+    it("blocks missing expiration dates instead of sorting them into a pick list", () => {
+      const baseLot = demoInventoryLots.find((lot) => lot.id === "lot_001")!;
+      const missingDateLot = {
+        ...baseLot,
+        id: "lot_missing_expiry",
+        lotCode: "ALU-001-LOT-MISSING",
+        expirationDate: "",
+        expirationCaptureStatus: "missing" as const,
+      };
+      const gated = getExpirySafeFefoOrder(
+        [missingDateLot],
+        missingDateLot.inventoryItemId,
+        DEMO_AS_OF_DATE
+      );
+
+      expect(gated.pickOrder).toHaveLength(0);
+      expect(gated.blockedLots[0]).toMatchObject({
+        expirationCaptureStatus: "missing",
+        daysToExpiration: null,
+      });
+      expect(gated.blockedLots[0]?.reason).toMatch(/not captured at receiving/i);
+    });
+
     it("requires every demo lot to define a positive shipment shelf-life floor", () => {
       for (const lot of demoInventoryLots) {
         expect(lot.shelfLifeFloorDays).toBeGreaterThan(0);
