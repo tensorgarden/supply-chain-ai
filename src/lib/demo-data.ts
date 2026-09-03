@@ -6,6 +6,9 @@ import type {
   LotRotationConflict,
   ExpiryBlockedLot,
   ExpirySafeFefoResult,
+  FefoAllocationLine,
+  FefoSegregationBlock,
+  FefoAllocationResult,
   QualityCheck,
   DemandForecast,
   SupplierRiskExposure,
@@ -535,6 +538,72 @@ export function getInventoryPickStatus(
   holdStatus: SupplierCorrectiveAction["inventoryHoldStatus"]
 ): SupplierCorrectiveAction["inventoryPickStatus"] {
   return holdStatus === "released" ? "cleared" : "blocked";
+}
+
+/**
+ * Quantity-aware FEFO allocation: when a pick request exceeds what the
+ * earliest-expiring eligible lot can supply, split the pick across lots in
+ * FEFO order without touching reserved quantities. Only fully segregated lots
+ * are eligible; mixed-lot pallets and pending-review lots cannot guarantee
+ * batch identity, so they are excluded from automatic allocation and surfaced
+ * for review instead of shipping mixed stock to customers.
+ */
+export function allocateFefoPicks(
+  lots: InventoryLot[],
+  inventoryItemId: string,
+  requestedQuantity: number,
+  todayIso: string
+): FefoAllocationResult {
+  const target = Math.max(0, Math.floor(requestedQuantity));
+  const gated = getExpirySafeFefoOrder(lots, inventoryItemId, todayIso);
+
+  const segregationBlockedLots: FefoSegregationBlock[] = [];
+  const eligibleLots: InventoryLot[] = [];
+  for (const lot of gated.pickOrder) {
+    if (lot.segregationStatus === "segregated") {
+      eligibleLots.push(lot);
+      continue;
+    }
+    segregationBlockedLots.push({
+      lotId: lot.id,
+      lotCode: lot.lotCode,
+      segregationStatus: lot.segregationStatus,
+      reason:
+        lot.segregationStatus === "mixed_lot_alert"
+          ? "Mixed-lot pallet cannot guarantee batch identity; complete lot separation before allocating this stock."
+          : "Lot segregation is pending receiving review; resolve the lot record before allocating this stock.",
+    });
+  }
+
+  let remaining = target;
+  const allocationLines: FefoAllocationLine[] = [];
+  for (const lot of eligibleLots) {
+    if (remaining <= 0) break;
+    const availableQuantity = Math.max(
+      0,
+      lot.quantityOnHand - lot.quantityReserved
+    );
+    if (availableQuantity <= 0) continue;
+    const allocatedQuantity = Math.min(remaining, availableQuantity);
+    allocationLines.push({
+      lotId: lot.id,
+      lotCode: lot.lotCode,
+      expirationDate: lot.expirationDate,
+      allocatedQuantity,
+      availableQuantity,
+    });
+    remaining -= allocatedQuantity;
+  }
+
+  return {
+    inventoryItemId,
+    requestedQuantity: target,
+    allocatedQuantity: target - remaining,
+    shortfall: remaining,
+    allocationLines,
+    blockedLots: gated.blockedLots,
+    segregationBlockedLots,
+  };
 }
 
 const pendingStatuses = new Set(["pending", "confirmed", "in_transit", "delayed"]);

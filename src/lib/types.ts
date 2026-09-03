@@ -89,6 +89,31 @@ export interface ExpirySafeFefoResult {
   blockedLots: ExpiryBlockedLot[];
 }
 
+export interface FefoAllocationLine {
+  lotId: string;
+  lotCode: string;
+  expirationDate: string;
+  allocatedQuantity: number;
+  availableQuantity: number;
+}
+
+export interface FefoSegregationBlock {
+  lotId: string;
+  lotCode: string;
+  segregationStatus: LotSegregationStatus;
+  reason: string;
+}
+
+export interface FefoAllocationResult {
+  inventoryItemId: string;
+  requestedQuantity: number;
+  allocatedQuantity: number;
+  shortfall: number;
+  allocationLines: FefoAllocationLine[];
+  blockedLots: ExpiryBlockedLot[];
+  segregationBlockedLots: FefoSegregationBlock[];
+}
+
 export interface InventoryItem {
   id: string;
   productId: string;

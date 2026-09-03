@@ -14,6 +14,7 @@ import {
   getLotRotationConflicts,
   getExpirySafeFefoOrder,
   getInventoryPickStatus,
+  allocateFefoPicks,
   DEMO_AS_OF_DATE,
 } from "@/lib/demo-data";
 
@@ -896,4 +897,88 @@ describe("Supply Chain AI -- inventory lot management (FIFO & expiration)", () =
       }
     });
   });
+
+  describe("quantity-aware FEFO allocation", () => {
+    it("splits a pick across multiple lots in FEFO order when one lot cannot cover the request", () => {
+      const allocation = allocateFefoPicks(
+        demoInventoryLots,
+        "inv_006",
+        15000,
+        DEMO_AS_OF_DATE
+      );
+
+      expect(allocation.allocationLines).toHaveLength(2);
+      expect(allocation.allocationLines[0]).toMatchObject({
+        lotCode: "CAP-006-LOT-Y",
+        allocatedQuantity: 8000,
+      });
+      expect(allocation.allocationLines[1]).toMatchObject({
+        lotCode: "CAP-006-LOT-X",
+        allocatedQuantity: 7000,
+      });
+      expect(allocation.allocatedQuantity).toBe(15000);
+      expect(allocation.shortfall).toBe(0);
+      expect(allocation.blockedLots).toHaveLength(0);
+      expect(allocation.segregationBlockedLots).toHaveLength(0);
+    });
+
+    it("never allocates reserved quantities and surfaces the uncovered remainder", () => {
+      const allocation = allocateFefoPicks(
+        demoInventoryLots,
+        "inv_006",
+        20000,
+        DEMO_AS_OF_DATE
+      );
+
+      expect(allocation.allocatedQuantity).toBe(17000);
+      expect(allocation.shortfall).toBe(3000);
+      for (const line of allocation.allocationLines) {
+        expect(line.allocatedQuantity).toBeLessThanOrEqual(
+          line.availableQuantity
+        );
+      }
+    });
+
+    it("reports a shortfall when expiry-gated availability cannot cover the request", () => {
+      const allocation = allocateFefoPicks(
+        demoInventoryLots,
+        "inv_013",
+        100,
+        DEMO_AS_OF_DATE
+      );
+
+      expect(allocation.allocationLines.map((line) => line.lotCode)).toEqual([
+        "SLD-013-LOT-P",
+      ]);
+      expect(allocation.allocatedQuantity).toBe(80);
+      expect(allocation.shortfall).toBe(20);
+      expect(
+        allocation.blockedLots.map((blockedLot) => blockedLot.lotCode)
+      ).toEqual(["SLD-013-LOT-Q"]);
+    });
+
+    it("excludes mixed-lot pallets from automatic allocation", () => {
+      const allocation = allocateFefoPicks(
+        demoInventoryLots,
+        "inv_003",
+        1200,
+        DEMO_AS_OF_DATE
+      );
+
+      expect(allocation.allocationLines.map((line) => line.lotCode)).toEqual([
+        "COP-003-LOT-1",
+      ]);
+      expect(allocation.allocatedQuantity).toBe(900);
+      expect(allocation.shortfall).toBe(300);
+      expect(allocation.segregationBlockedLots).toHaveLength(1);
+      expect(allocation.segregationBlockedLots[0]).toMatchObject({
+        lotCode: "COP-003-LOT-2",
+        segregationStatus: "mixed_lot_alert",
+      });
+      expect(allocation.segregationBlockedLots[0].reason).toMatch(
+        /lot separation|mixed-lot/i
+      );
+    });
+  });
+
 });
