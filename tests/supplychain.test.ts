@@ -15,6 +15,7 @@ import {
   getExpirySafeFefoOrder,
   getInventoryPickStatus,
   allocateFefoPicks,
+  getNearExpiryDispositionQueue,
   DEMO_AS_OF_DATE,
 } from "@/lib/demo-data";
 
@@ -895,6 +896,45 @@ describe("Supply Chain AI -- inventory lot management (FIFO & expiration)", () =
       for (const lot of demoInventoryLots) {
         expect(lot.shelfLifeFloorDays).toBeGreaterThan(0);
       }
+    });
+  });
+
+  describe("near-expiry disposition review", () => {
+    it("returns near-expiry lots in soonest-expiring order with disposition state", () => {
+      const queue = getNearExpiryDispositionQueue(
+        demoInventoryLots,
+        DEMO_AS_OF_DATE,
+        45
+      );
+
+      expect(queue.map((item) => item.lotCode)).toEqual([
+        "SLD-013-LOT-Q",
+        "SLD-013-LOT-P",
+      ]);
+      expect(queue.map((item) => item.daysToExpiration)).toEqual([12, 38]);
+      expect(queue.map((item) => item.dispositionStatus)).toEqual([
+        "review_due",
+        "approved_for_use",
+      ]);
+    });
+
+    it("requires evidence for a near-expiry disposition that releases stock", () => {
+      const queue = getNearExpiryDispositionQueue(
+        demoInventoryLots,
+        DEMO_AS_OF_DATE,
+        45
+      );
+      const reviewDue = queue.filter(
+        (item) => item.dispositionStatus === "review_due"
+      );
+      const released = queue.filter(
+        (item) => item.dispositionStatus === "approved_for_use"
+      );
+
+      expect(reviewDue).toHaveLength(1);
+      expect(reviewDue[0]?.dispositionEvidence).toBeNull();
+      expect(released).toHaveLength(1);
+      expect(released[0]?.dispositionEvidence?.length ?? 0).toBeGreaterThan(60);
     });
   });
 

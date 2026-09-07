@@ -53,6 +53,13 @@ export type LotSegregationStatus = "segregated" | "mixed_lot_alert" | "pending_r
 
 export type LotExpirationCaptureStatus = "verified" | "pending_review" | "missing";
 
+export type LotDispositionStatus =
+  | "not_required"
+  | "review_due"
+  | "approved_for_use"
+  | "return_to_supplier"
+  | "write_off";
+
 export interface InventoryLot {
   id: string;
   inventoryItemId: string;
@@ -66,6 +73,16 @@ export interface InventoryLot {
   fifoSequence: number;
   segregationStatus: LotSegregationStatus;
   shelfLifeFloorDays: number;
+  dispositionStatus: LotDispositionStatus;
+  dispositionEvidence: string | null;
+}
+
+export interface NearExpiryDisposition {
+  lotId: string;
+  lotCode: string;
+  daysToExpiration: number;
+  dispositionStatus: LotDispositionStatus;
+  dispositionEvidence: string | null;
 }
 
 export interface LotRotationConflict {

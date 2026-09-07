@@ -6,6 +6,7 @@ import {
   DEMO_AS_OF_DATE,
   getExpirySafeFefoOrder,
   getLotRotationConflicts,
+  getNearExpiryDispositionQueue,
   demoQualityChecks,
   demoDemandForecasts,
   demoSupplierRiskExposures,
@@ -254,6 +255,10 @@ function InventoryRow({ item }: { item: InventoryItem }) {
   const nextPickLot = expiryGate.pickOrder[0] ?? null;
   const rotationConflict =
     itemLots.length > 1 && getLotRotationConflicts(itemLots).length > 0;
+  const nearExpiryDisposition = getNearExpiryDispositionQueue(
+    itemLots,
+    DEMO_AS_OF_DATE
+  );
   const statusLabel =
     status === "critical"
       ? "Critical"
@@ -309,6 +314,29 @@ function InventoryRow({ item }: { item: InventoryItem }) {
                   : `Expiry data hold: ${blockedLot.lotCode} · ${blockedLot.expirationCaptureStatus.replaceAll("_", " ")}`}
               </span>
             ))}
+          </div>
+        )}
+        {nearExpiryDisposition.length > 0 && (
+          <div className="text-xs mt-0.5 flex flex-wrap items-center gap-2">
+            {nearExpiryDisposition.map((item) => {
+              const approved = item.dispositionStatus === "approved_for_use";
+              return (
+                <span
+                  key={item.lotId}
+                  className={`inline-flex items-center rounded-full border px-2 py-0.5 ${
+                    approved
+                      ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                      : "border-amber-200 bg-amber-50 text-amber-800"
+                  }`}
+                  title={
+                    item.dispositionEvidence ??
+                    "Disposition evidence is required before release."
+                  }
+                >
+                  Near-expiry: {item.lotCode} · {item.daysToExpiration}d · {item.dispositionStatus.replaceAll("_", " ")}
+                </span>
+              );
+            })}
           </div>
         )}
       </div>
