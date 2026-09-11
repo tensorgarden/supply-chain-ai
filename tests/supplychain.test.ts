@@ -892,6 +892,37 @@ describe("Supply Chain AI -- inventory lot management (FIFO & expiration)", () =
       expect(gated.blockedLots[0]?.reason).toMatch(/not captured at receiving/i);
     });
 
+    it("keeps every unverified receiving lot out of FEFO picks and allocations", () => {
+      const unverifiedLots = demoInventoryLots.filter(
+        (lot) => lot.expirationCaptureStatus !== "verified"
+      );
+
+      expect(unverifiedLots.length).toBeGreaterThan(0);
+      for (const lot of unverifiedLots) {
+        const gated = getExpirySafeFefoOrder(
+          demoInventoryLots,
+          lot.inventoryItemId,
+          DEMO_AS_OF_DATE
+        );
+        const allocation = allocateFefoPicks(
+          demoInventoryLots,
+          lot.inventoryItemId,
+          lot.quantityOnHand,
+          DEMO_AS_OF_DATE
+        );
+
+        expect(gated.pickOrder.some((candidate) => candidate.id === lot.id)).toBe(
+          false
+        );
+        expect(
+          gated.blockedLots.some((blocked) => blocked.lotId === lot.id)
+        ).toBe(true);
+        expect(
+          allocation.allocationLines.some((line) => line.lotId === lot.id)
+        ).toBe(false);
+      }
+    });
+
     it("requires every demo lot to define a positive shipment shelf-life floor", () => {
       for (const lot of demoInventoryLots) {
         expect(lot.shelfLifeFloorDays).toBeGreaterThan(0);
