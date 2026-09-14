@@ -1050,6 +1050,28 @@ describe("Supply Chain AI -- inventory lot management (FIFO & expiration)", () =
         /lot separation|mixed-lot/i
       );
     });
+
+    it("preserves lot-level traceability in allocation lines", () => {
+      const allocation = allocateFefoPicks(
+        demoInventoryLots,
+        "inv_006",
+        15000,
+        DEMO_AS_OF_DATE
+      );
+      const lotsById = new Map(
+        demoInventoryLots.map((lot) => [lot.id, lot])
+      );
+
+      expect(new Set(allocation.allocationLines.map((line) => line.lotId)).size).toBe(
+        allocation.allocationLines.length
+      );
+      for (const line of allocation.allocationLines) {
+        expect(lotsById.get(line.lotId)).toMatchObject({
+          lotCode: line.lotCode,
+          expirationDate: line.expirationDate,
+        });
+      }
+    });
   });
 
 });
